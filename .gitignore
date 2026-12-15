@@ -1,0 +1,22 @@
+# Ignored files in DS
+DS/_binaryheap.js
+DS/_linkedlist.js
+DS/_quadtree.js
+
+# Ignored things that might get me in trouble
+unusedmiscthings/
+
+test.html
+Ω*
+*.txt
+
+# Ctrl `
+# git install windows from terminal:
+# winget install --id Git.Git -e --source winget
+# git --version
+
+# cd _fromScratch
+# git init
+# Ctrl + Shift + G
+
+# git add --ignore-removal .

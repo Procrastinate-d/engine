@@ -1,0 +1,198 @@
+<head> <title>Raw Testing</title></head>
+<style>
+body, input {background-color: black;} 
+canvas { background-color: white; }
+</style>
+
+<script>
+let urlPrefix = ''; // nobody's going to read this right? 😳
+
+/** [x] wait for universal.js to load (all custom imports may use functions in universal.js)  
+ * then load all following.
+ */
+async function loadAll_f(SCRIPT_SOURCES_d){
+await new Promise((resolve, reject) => { 
+    const script = document.createElement('script');
+    script.type = 'text/javascript'; script.src = urlPrefix+'./universal.js';
+    
+    script.onload = resolve;
+    script.onerror = () => reject(new Error('Failed to load universal.js'));
+    
+    document.head.appendChild(script);
+});
+
+const baseURL_v = getBaseURL_f();
+loadScripts_f(SCRIPT_SOURCES_d, waitTime=5).then((result) => {
+    // console.log(result); /* see which didn't import if it errored */
+    console.log("---- all imports considered ----");
+
+    for (const key of Object.keys(s_d)) {
+        s_d[key] = getRelativeURL_f(baseURL_v, s_d[key])
+    }
+
+    /* Use synchronize locks. */
+    initScripts_f(result, waitTime=waitTime).then((result) => {
+        console.log('---- all imports initialized ----')
+        main();
+
+        worker.postMessage('start');
+        requestAnimationFrame(loop);
+    });
+});
+}
+
+/* [!] watch out for var vs let */
+const s_d = { /* [+] */
+    // "Window": "./../_fromScratch/UI/_window.js", // will still this work on urls? 🤔 
+    // "Element": './UI/_element.js' // Container, Element class
+    "Window": "./UI/_window.js", // Window, WindowManager class
+    "Inputs": "./UI/_inputs.js", // Input class w/ event listeners 
+    "Screen": "./UI/_screen.js", // Create canvas w/ set pixel
+
+    // "Shapes": './DS/_shapes.js', // Rectangle, circle, triangle...
+
+    // "Color": './FX/_color.js', // RGB functions
+    // "Char": './FX/_char.js', // String, encoder/decoder functions
+};
+
+</script>
+<script>
+// Insert generic code here
+
+/* 
+Future features to try understanding if i get the time:
+- windowing elements
+- chats and forums
+- shapes & animation
+- inventory system
+- physics engine
+- world generation
+- adaptive intelligence
+- motion controls
+- command terminal
+- video editor
+- accessibility options
+- analytics tools
+
+*/
+let updateMs = 0;
+let renderMs = 0;    
+function main(){
+
+    // _________________________
+    /* wahhhhh! performance */
+    window.hud = Object.assign(document.createElement('pre'), {
+    style: [
+    'position:fixed', 'top:0.5vw', 'left:0.5vw', 'margin:0', 'padding:0.4vw 0.7vw',
+    'background:rgba(0,0,0,0.75)',
+    'color:#0f0',
+    'font:3.0vw monospace',
+    'transform-origin:top left', 'pointer-events:none' // 'z-index:99999',
+  ].join(';') });
+    document.body.appendChild(window.hud);
+
+    if (window.visualViewport) {
+    const syncZoom = () => {
+        const vv = window.visualViewport;
+        hud.style.transform = `translate(${vv.offsetLeft}px, ${vv.offsetTop}px) scale(${1 / vv.scale})`;
+    };
+    window.visualViewport.addEventListener('resize', syncZoom);
+    window.visualViewport.addEventListener('scroll', syncZoom);
+    }
+    // _________________________
+
+    /* var = new window[ module reference ].ClassName(); */
+    screen = new window[s_d["Screen"]].Screen();
+    inputs = new window[s_d["Inputs"]].Inputs();
+    wm = new window[s_d["Window"]].WindowManager(screen, inputs);
+    console.log('--- main ----');
+    // _____________________________
+    /* Custom code starts here: */
+    // w1 = new window[s_d["Window"]].Window({}, true);
+    // wm.assignWindows([w1]);
+
+}
+
+
+
+/* requestAnimationFrame doesn't run when you switch tabs.
+    so this is useful when you need to run processes, without requiring display.
+
+    need to forward input events to postMessage? that's annoying
+    Main gets input -> Worker processes -> Main outputs
+*/
+const workerCode = `
+  let intervalId = null;
+
+  self.onmessage = function(e) {
+    if (e.data === 'start') {
+      // Runs at ~60 ticks per second even when tab is hidden
+      intervalId = setInterval(() => {
+        self.postMessage('tick');
+      }, 1000 / 60);
+    }
+  };
+`;
+
+const blob = new Blob([workerCode], { type: 'application/javascript' });
+const worker = new Worker(URL.createObjectURL(blob));
+worker.onmessage = function(e) {
+/* avoid overlapping updates?
+use non-blocking mutex?
+*/
+  if (e.data === 'tick') {
+    
+    backgroundLoop(); 
+    
+  } 
+
+};
+function backgroundLoop(){
+    const t0 = performance.now();
+    wm.update();
+    updateMs = performance.now() - t0;
+}
+
+function loop(){
+
+    /* inputs handled with addEventListener, *totally not synchronous wink wink* */
+    // console.log('hey')
+    // { console.log('0', inputs.events.length) }
+    const t0 = performance.now();
+    wm.render();
+    renderMs = performance.now() - t0;
+    window.hud.textContent = `Update: ${updateMs.toFixed(2)} ms | Render: ${renderMs.toFixed(2)} ms`;
+
+    /* Please ensure no inputs get added between loop().
+        [?] do inputs wait in a queue? (so i dont have to implement a double buffer?) add a delay to find out :3 
+        [A] yes
+    */
+    // {
+    //     const end = Date.now() + 1000; while (Date.now() < end) {
+    //     /* console.log('test') // lag central */
+    // }
+    // console.log('1', inputs.events.length); } /* the number of events MUST NOT CHANGE throughout the same loop() call! */
+    /* doesn't work because this isn't non-blocking. loop ends, freeing space to add events... */
+    // { setTimeout(() => {   
+    // console.log('1', inputs.events)
+    // setTimeout(() => {
+    // console.log('2', inputs.events)
+    
+    requestAnimationFrame(loop);  /* calls forever... */
+    // }, 500); }, 500); }
+} 
+
+const SCRIPT_SOURCES_d = Object.values(s_d);
+loadAll_f(SCRIPT_SOURCES_d);
+
+
+
+// Make dragging tied to the run loop, instead of calling independently.
+// what if you have more than one dragging event (for whatever reason, two mice simultaneously exist)
+// for each pointerId, check in list of active dragging.... treat as zoom?
+// if dragging the same thing, ignore it
+
+</script>
+
+<body>
+</body>
